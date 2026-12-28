@@ -1,9 +1,9 @@
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
-import { PrismaClient } from "@prisma/client";
+import { getDb } from "./prisma";
+import service from "../service.mjs";
 
-const prisma = new PrismaClient();
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -15,9 +15,10 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
-        });
+        const db = getDb();
+        const user = await db.orm.public.User
+          .where({ email: credentials.email })
+          .first();
 
         if (!user || !user.active) return null;
 
@@ -54,5 +55,9 @@ export const authOptions: NextAuthOptions = {
   },
   pages: { signIn: "/login" },
   session: { strategy: "jwt" },
-  secret: process.env.NEXTAUTH_SECRET,
+  get secret() {
+    // Read per request, never at module scope: `next build` imports this
+    // file without the runtime environment.
+    return service.input().NEXTAUTH_SECRET.expose();
+  },
 };

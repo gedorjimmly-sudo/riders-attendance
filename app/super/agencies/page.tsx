@@ -1,15 +1,15 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import Link from "next/link";
 
 export default async function AgenciesPage() {
-  const agencies = await prisma.agency.findMany({
-    include: {
-      _count: {
-        select: { riders: true, users: true },
-      },
-    },
-    orderBy: { name: "asc" },
-  });
+  await connection();
+  const db = getDb();
+  const agencies = await db.orm.public.Agency
+    .include("riders", (riders) => riders.count())
+    .include("users", (users) => users.count())
+    .orderBy((agency) => agency.name.asc())
+    .all();
 
   return (
     <div className="p-8">
@@ -41,8 +41,8 @@ export default async function AgenciesPage() {
             {agencies.map((agency) => (
               <tr key={agency.id} className="border-b hover:bg-gray-50">
                 <td className="px-6 py-4 text-sm text-gray-800 font-medium">{agency.name}</td>
-                <td className="px-6 py-4 text-sm text-gray-600">{agency._count.riders}</td>
-                <td className="px-6 py-4 text-sm text-gray-600">{agency._count.users}</td>
+                <td className="px-6 py-4 text-sm text-gray-600">{agency.riders}</td>
+                <td className="px-6 py-4 text-sm text-gray-600">{agency.users}</td>
                 <td className="px-6 py-4 text-sm">
                   <span className={`px-2 py-1 rounded-full text-xs font-medium ${agency.active ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
                     {agency.active ? "Active" : "Inactive"}

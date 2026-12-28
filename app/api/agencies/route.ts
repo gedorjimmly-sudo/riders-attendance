@@ -1,11 +1,12 @@
 ﻿import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 
 export async function GET() {
-  const agencies = await prisma.agency.findMany({
-    where: { active: true },
-    orderBy: { name: "asc" },
-  });
+  const db = getDb();
+  const agencies = await db.orm.public.Agency
+    .where({ active: true })
+    .orderBy((agency) => agency.name.asc())
+    .all();
   return NextResponse.json(agencies);
 }
 
@@ -18,13 +19,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Agency name is required" }, { status: 400 });
     }
 
-    const existing = await prisma.agency.findUnique({ where: { name } });
+    const db = getDb();
+    const existing = await db.orm.public.Agency.where({ name }).first();
     if (existing) {
       return NextResponse.json({ error: "Agency name already exists" }, { status: 400 });
     }
 
-    const agency = await prisma.agency.create({
-      data: { name: name.trim() },
+    const agency = await db.orm.public.Agency.create({
+      name: name.trim(),
     });
 
     return NextResponse.json(agency, { status: 201 });

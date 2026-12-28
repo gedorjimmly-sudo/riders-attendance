@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { and } from "@prisma/orm-postgres/orm-client";
 
 export async function PATCH(
   req: Request,
@@ -14,18 +15,18 @@ export async function PATCH(
       return NextResponse.json({ error: "Agency name is required" }, { status: 400 });
     }
 
+    const db = getDb();
     // Check if another agency has the same name
-    const existing = await prisma.agency.findFirst({
-      where: { name: name.trim(), NOT: { id } },
-    });
+    const existing = await db.orm.public.Agency
+      .where((agency) => and(agency.name.eq(name.trim()), agency.id.neq(id)))
+      .first();
     if (existing) {
       return NextResponse.json({ error: "Agency name already exists" }, { status: 400 });
     }
 
-    const agency = await prisma.agency.update({
-      where: { id },
-      data: { name: name.trim(), active },
-    });
+    const agency = await db.orm.public.Agency
+      .where({ id })
+      .updateFirst({ name: name.trim(), active });
 
     return NextResponse.json(agency);
   } catch (error: any) {

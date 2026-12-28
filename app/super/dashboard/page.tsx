@@ -1,13 +1,22 @@
-﻿import { prisma } from "@/lib/prisma";
+﻿import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 
 export default async function SuperAdminDashboard() {
+  await connection();
+  const db = getDb();
   const [totalUsers, totalAgencies, totalRiders, totalRequests, pendingRequests] =
     await Promise.all([
-      prisma.user.count(),
-      prisma.agency.count({ where: { active: true } }),
-      prisma.rider.count({ where: { active: true } }),
-      prisma.request.count(),
-      prisma.request.count({ where: { status: "PENDING" } }),
+      db.orm.public.User.aggregate((a) => ({ n: a.count() })),
+      db.orm.public.Agency.where({ active: true }).aggregate((a) => ({ n: a.count() })),
+      db.orm.public.Rider.where({ active: true }).aggregate((a) => ({ n: a.count() })),
+      db.orm.public.Request.aggregate((a) => ({ n: a.count() })),
+      db.orm.public.Request.where({ status: "PENDING" }).aggregate((a) => ({ n: a.count() })),
+    ]).then(([users, agencies, riders, requests, pending]) => [
+      users.n,
+      agencies.n,
+      riders.n,
+      requests.n,
+      pending.n,
     ]);
 
   const kpis = [

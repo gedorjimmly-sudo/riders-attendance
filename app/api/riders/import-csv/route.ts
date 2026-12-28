@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 
 export async function POST(req: Request) {
   try {
@@ -31,7 +31,8 @@ export async function POST(req: Request) {
     }
 
     // Load existing agencies
-    const agencies = await prisma.agency.findMany();
+    const db = getDb();
+    const agencies = await db.orm.public.Agency.all();
     const agencyMap = new Map(agencies.map((a) => [a.name.toLowerCase(), a.id]));
 
     // Collect all rows first
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
     let newAgencies = 0;
     for (const name of newAgencyNames) {
       try {
-        const newAgency = await prisma.agency.create({ data: { name } });
+        const newAgency = await db.orm.public.Agency.create({ name });
         agencyMap.set(name.toLowerCase(), newAgency.id);
         newAgencies++;
       } catch (e) {
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // Now insert riders (batch with createMany para mabilis)
+    // Now insert riders (batch createAll para mabilis)
     const ridersToCreate = rows.map((row) => ({
       riderCode: row.driverId,
       name: row.driverName,
@@ -88,14 +89,25 @@ export async function POST(req: Request) {
       active: row.status.toLowerCase() === "active",
     })).filter((r) => r.agencyId);
 
-    // Use createMany with skipDuplicates
-    const result = await prisma.rider.createMany({
-      data: ridersToCreate,
-      skipDuplicates: true,
+    // Skip duplicates the way `skipDuplicates` did: drop codes that already
+    // exist and duplicates within the batch itself.
+    const codes = ridersToCreate.map((r) => r.riderCode);
+    const existingRiders = codes.length
+      ? await db.orm.public.Rider.where((rider) => rider.riderCode.in(codes)).all()
+      : [];
+    const existingCodes = new Set(existingRiders.map((r) => r.riderCode));
+    const seen = new Set<string>();
+    const toInsert = ridersToCreate.filter((r) => {
+      if (existingCodes.has(r.riderCode) || seen.has(r.riderCode)) return false;
+      seen.add(r.riderCode);
+      return true;
     });
+    if (toInsert.length > 0) {
+      await db.orm.public.Rider.createAll(toInsert);
+    }
 
     // Check kung ilan ang na-import
-    const success = result.count;
+    const success = toInsert.length;
     const failed = rows.length - success;
 
     return NextResponse.json({

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 
 export async function POST(req: Request) {
   try {
@@ -19,7 +19,8 @@ export async function POST(req: Request) {
 
     const dataLines = lines.slice(1);
 
-    const agencies = await prisma.agency.findMany();
+    const db = getDb();
+    const agencies = await db.orm.public.Agency.all();
     const agencyMap = new Map(agencies.map((a) => [a.name.toLowerCase(), a.id]));
 
     let success = 0;
@@ -54,22 +55,21 @@ export async function POST(req: Request) {
       }
 
       try {
-        await prisma.rider.create({
-          data: {
-            riderCode,
-            name,
-            contact,
-            type: type as "TWO_WHEEL" | "THREE_WHEEL",
-            agencyId,
-          },
+        const duplicate = await db.orm.public.Rider.where({ riderCode }).first();
+        if (duplicate) {
+          errors.push(`Row ${rowNum}: Rider Code "${riderCode}" already exists`);
+          continue;
+        }
+        await db.orm.public.Rider.create({
+          riderCode,
+          name,
+          contact,
+          type: type as "TWO_WHEEL" | "THREE_WHEEL",
+          agencyId,
         });
         success++;
       } catch (err: any) {
-        if (err.code === "P2002") {
-          errors.push(`Row ${rowNum}: Rider Code "${riderCode}" already exists`);
-        } else {
-          errors.push(`Row ${rowNum}: ${err.message}`);
-        }
+        errors.push(`Row ${rowNum}: ${err.message}`);
       }
     }
 

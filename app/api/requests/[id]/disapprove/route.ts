@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -22,38 +22,34 @@ export async function POST(
       return NextResponse.json({ error: "Remarks are required for disapproval" }, { status: 400 });
     }
 
-    const existing = await prisma.request.findUnique({ where: { id } });
+    const db = getDb();
+    const existing = await db.orm.public.Request.first({ id });
     if (!existing || existing.status !== "PENDING") {
       return NextResponse.json({ error: "Request not pending" }, { status: 400 });
     }
 
-    const updated = await prisma.request.update({
-      where: { id },
-      data: {
+    const updated = await db.orm.public.Request
+      .where({ id })
+      .updateFirst({
         status: "DISAPPROVED",
         reviewedById: user.id,
         reviewedAt: new Date(),
         remarks: remarks.trim(),
-      },
-    });
+      });
 
-    await prisma.auditLog.create({
-      data: {
-        requestId: id,
-        actorId: user.id,
-        action: "DISAPPROVED",
-        prevStatus: "PENDING",
-        newStatus: "DISAPPROVED",
-        remarks: remarks.trim(),
-      },
+    await db.orm.public.AuditLog.create({
+      requestId: id,
+      actorId: user.id,
+      action: "DISAPPROVED",
+      prevStatus: "PENDING",
+      newStatus: "DISAPPROVED",
+      remarks: remarks.trim(),
     });
-    await prisma.notification.create({
-      data: {
-        userId: existing.requestedById,
-        title: "ABSENCE REQUEST DISAPPROVED",
-        message: `Your absence request for ${existing.absenceDate.toLocaleDateString()} has been DISAPPROVED by Hub Management. Remarks: ${remarks.trim()}. Please coordinate with your rider accordingly.`,
-        requestId: id,
-      },
+    await db.orm.public.Notification.create({
+      userId: existing.requestedById,
+      title: "ABSENCE REQUEST DISAPPROVED",
+      message: `Your absence request for ${existing.absenceDate.toLocaleDateString()} has been DISAPPROVED by Hub Management. Remarks: ${remarks.trim()}. Please coordinate with your rider accordingly.`,
+      requestId: id,
     });
 
 

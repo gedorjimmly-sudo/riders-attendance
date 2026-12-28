@@ -1,4 +1,4 @@
-﻿import { prisma } from "@/lib/prisma";
+﻿import { getDb } from "@/lib/prisma";
 import { connection } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -9,15 +9,16 @@ export default async function ACDailyAttendancePage() {
   const session = await getServerSession(authOptions);
   const agencyId = (session?.user as any)?.agencyId;
   if (!agencyId) return <div className="p-8">No agency assigned.</div>;
+  const db = getDb();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const riders = await prisma.rider.findMany({
-    where: { agencyId, active: true },
-    orderBy: { riderCode: "asc" },
-  });
-  const existing = await prisma.dailyAttendance.findMany({
-    where: { agencyId, date: today },
-  });
+  const riders = await db.orm.public.Rider
+    .where({ agencyId, active: true })
+    .orderBy((r) => r.riderCode.asc())
+    .all();
+  const existing = await db.orm.public.DailyAttendance
+    .where({ agencyId, date: today })
+    .all();
   const initialData = riders.map((r) => {
     const found = existing.find((a) => a.riderId === r.id);
     return {

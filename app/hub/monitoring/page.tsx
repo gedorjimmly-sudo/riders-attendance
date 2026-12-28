@@ -1,28 +1,27 @@
-﻿import { prisma } from "@/lib/prisma";
+﻿import { getDb } from "@/lib/prisma";
 import { connection } from "next/server";
 
 export default async function MonitoringPage() {
   await connection();
+  const db = getDb();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
 
   const [totalRiders, approvedToday, pendingToday] = await Promise.all([
-    prisma.rider.count({ where: { active: true } }),
-    prisma.request.count({
-      where: {
-        absenceDate: { gte: today, lt: tomorrow },
-        status: "APPROVED",
-      },
-    }),
-    prisma.request.count({
-      where: {
-        absenceDate: { gte: today, lt: tomorrow },
-        status: "PENDING",
-      },
-    }),
-  ]);
+    db.orm.public.Rider.where({ active: true }).aggregate((a) => ({ n: a.count() })),
+    db.orm.public.Request
+      .where((r) => r.absenceDate.gte(today))
+      .where((r) => r.absenceDate.lt(tomorrow))
+      .where({ status: "APPROVED" })
+      .aggregate((a) => ({ n: a.count() })),
+    db.orm.public.Request
+      .where((r) => r.absenceDate.gte(today))
+      .where((r) => r.absenceDate.lt(tomorrow))
+      .where({ status: "PENDING" })
+      .aggregate((a) => ({ n: a.count() })),
+  ]).then(([riders, approved, pending]) => [riders.n, approved.n, pending.n]);
 
   return (
     <div className="p-8">

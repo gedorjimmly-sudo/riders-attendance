@@ -1,11 +1,14 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import Link from "next/link";
 
 export default async function UsersPage() {
-  const users = await prisma.user.findMany({
-    include: { agency: true },
-    orderBy: { createdAt: "desc" },
-  });
+  await connection();
+  const db = getDb();
+  const users = await db.orm.public.User
+    .include("agency")
+    .orderBy((user) => user.createdAt.desc())
+    .all();
 
   const roleColors: Record<string, string> = {
     SUPER_ADMIN: "bg-purple-100 text-purple-800",

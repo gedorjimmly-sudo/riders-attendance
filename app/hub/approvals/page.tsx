@@ -1,15 +1,16 @@
-﻿import { prisma } from "@/lib/prisma";
+﻿import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import Link from "next/link";
 
 export default async function ApprovalsPage() {
-  const pending = await prisma.request.findMany({
-    where: { status: "PENDING" },
-    include: { rider: true, agency: true },
-    orderBy: [
-      { priority: "desc" },
-      { createdAt: "asc" },
-    ],
-  });
+  await connection();
+  const db = getDb();
+  const pending = await db.orm.public.Request
+    .where({ status: "PENDING" })
+    .include("rider")
+    .include("agency")
+    .orderBy([(r) => r.priority.desc(), (r) => r.createdAt.asc()])
+    .all();
 
   const priorityColors: Record<string, string> = {
     EMERGENCY: "bg-red-100 text-red-800",

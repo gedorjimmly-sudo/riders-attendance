@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -19,7 +19,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Request type, rider, and reason are required" }, { status: 400 });
     }
 
-    const rider = await prisma.rider.findUnique({ where: { id: riderId } });
+    const db = getDb();
+    const rider = await db.orm.public.Rider.first({ id: riderId });
     if (!rider || rider.agencyId !== user.agencyId) {
       return NextResponse.json({ error: "Rider not found in your agency" }, { status: 400 });
     }
@@ -38,9 +39,9 @@ export async function POST(req: Request) {
       if (isEmergency) priority = "EMERGENCY";
       else if (absenceDateObj.getDay() === 0) priority = "SUNDAY";
 
-      const existing = await prisma.request.findUnique({
-        where: { riderId_absenceDate: { riderId, absenceDate: absenceDateObj } },
-      });
+      const existing = await db.orm.public.Request
+        .where({ riderId, absenceDate: absenceDateObj })
+        .first();
       if (existing) {
         return NextResponse.json({ error: "Duplicate request for this rider/date" }, { status: 409 });
       }
@@ -60,31 +61,27 @@ export async function POST(req: Request) {
       whitelistData = JSON.stringify({ contact, plateNumber });
     }
 
-    const request = await prisma.request.create({
-      data: {
-        agencyId: user.agencyId,
-        riderId,
-        requestedById: user.id,
-        absenceDate: absenceDateObj || new Date(),
-        absenceType: absenceType || "WHOLE_DAY",
-        reason,
-        priority,
-        requestType,
-        effectiveDate: effectiveDateObj,
-        endDate: endDateObj,
-        durationDays: durationDays || null,
-        whitelistData,
-        status: "PENDING",
-      },
+    const request = await db.orm.public.Request.create({
+      agencyId: user.agencyId,
+      riderId,
+      requestedById: user.id,
+      absenceDate: absenceDateObj || new Date(),
+      absenceType: absenceType || "WHOLE_DAY",
+      reason,
+      priority,
+      requestType,
+      effectiveDate: effectiveDateObj,
+      endDate: endDateObj,
+      durationDays: durationDays || null,
+      whitelistData,
+      status: "PENDING",
     });
 
-    await prisma.auditLog.create({
-      data: {
-        requestId: request.id,
-        actorId: user.id,
-        action: "SUBMITTED",
-        newStatus: "PENDING",
-      },
+    await db.orm.public.AuditLog.create({
+      requestId: request.id,
+      actorId: user.id,
+      action: "SUBMITTED",
+      newStatus: "PENDING",
     });
 
     return NextResponse.json(request, { status: 201 });

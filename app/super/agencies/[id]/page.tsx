@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import EditAgencyForm from "./EditAgencyForm";
 
@@ -7,14 +8,14 @@ export default async function EditAgencyPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   const { id } = await params;
 
-  const agency = await prisma.agency.findUnique({
-    where: { id },
-    include: {
-      _count: { select: { riders: true, users: true } },
-    },
-  });
+  const db = getDb();
+  const agency = await db.orm.public.Agency
+    .include("riders", (riders) => riders.count())
+    .include("users", (users) => users.count())
+    .first({ id });
 
   if (!agency) return notFound();
 
@@ -26,7 +27,7 @@ export default async function EditAgencyPage({
         </a>
         <h1 className="text-3xl font-bold text-gray-800 mt-2">Edit Agency</h1>
         <p className="text-gray-500 mt-1">
-          {agency._count.riders} riders · {agency._count.users} users
+          {agency.riders} riders · {agency.users} users
         </p>
       </div>
 

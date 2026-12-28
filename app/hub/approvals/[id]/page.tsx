@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import ReviewForm from "./ReviewForm";
 
@@ -7,12 +8,15 @@ export default async function ReviewRequestPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   const { id } = await params;
 
-  const request = await prisma.request.findUnique({
-    where: { id },
-    include: { rider: true, agency: true, requestedBy: true },
-  });
+  const db = getDb();
+  const request = await db.orm.public.Request
+    .include("rider")
+    .include("agency")
+    .include("requestedBy")
+    .first({ id });
 
   if (!request) return notFound();
 

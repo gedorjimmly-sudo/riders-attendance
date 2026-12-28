@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 
 export async function POST(req: Request) {
   try {
@@ -37,10 +37,20 @@ export async function POST(req: Request) {
         continue;
       }
       try {
-        await prisma.rider.update({ where: { riderCode: driverId }, data: { contact } });
+        const db = getDb();
+        const rider = await db.orm.public.Rider
+          .where({ riderCode: driverId })
+          .first();
+        if (!rider) {
+          errors.push(`Row ${rowNum}: Driver ID "${driverId}" not found`);
+          continue;
+        }
+        await db.orm.public.Rider
+          .where({ riderCode: driverId })
+          .updateFirst({ contact });
         updated++;
       } catch (err: any) {
-        errors.push(`Row ${rowNum}: ${err.code === "P2025" ? `Driver ID "${driverId}" not found` : err.message}`);
+        errors.push(`Row ${rowNum}: ${err.message}`);
       }
     }
 

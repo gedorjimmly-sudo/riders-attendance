@@ -1,13 +1,18 @@
-﻿import { PrismaClient } from "@prisma/client";
+import service from "../service.mjs";
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
-};
+type LoadedDeps = ReturnType<typeof service.load>;
+type DbClient = LoadedDeps["db"]["client"];
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  });
+let cachedClient: DbClient | undefined;
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+/**
+ * Returns the Prisma ORM 8 client for the service's database. Calls
+ * `service.load()` on first use, so it must only be called from a page,
+ * route handler or server action — never at module scope.
+ */
+export function getDb(): DbClient {
+  if (!cachedClient) {
+    cachedClient = service.load().db.client;
+  }
+  return cachedClient;
+}

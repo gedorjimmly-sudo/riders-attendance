@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -12,27 +12,25 @@ export async function GET(req: Request) {
   const toDate = to ? new Date(to) : new Date();
   toDate.setHours(23, 59, 59, 999);
 
-  const requests = await prisma.request.findMany({
-    where: {
-      absenceDate: { gte: fromDate, lte: toDate },
-    },
-    include: {
-      rider: true,
-      agency: true,
-      reviewedBy: true,
-    },
-    orderBy: { absenceDate: "desc" },
-  });
+  const db = getDb();
+  const requests = await db.orm.public.Request
+    .where((r) => r.absenceDate.gte(fromDate))
+    .where((r) => r.absenceDate.lte(toDate))
+    .include("rider")
+    .include("agency")
+    .include("reviewedBy")
+    .orderBy((r) => r.absenceDate.desc())
+    .all();
 
   // Agency performance
-  const agencies = await prisma.agency.findMany({
-    include: {
-      _count: { select: { riders: true } },
-      requests: {
-        where: { absenceDate: { gte: fromDate, lte: toDate } },
-      },
-    },
-  });
+  const agencies = await db.orm.public.Agency
+    .include("riders", (riders) => riders.count())
+    .include("requests", (requests) =>
+      requests
+        .where((r) => r.absenceDate.gte(fromDate))
+        .where((r) => r.absenceDate.lte(toDate)),
+    )
+    .all();
 
   const agencyStats = agencies.map((a) => {
     const total = a.requests.length;
@@ -41,7 +39,7 @@ export async function GET(req: Request) {
     const pending = a.requests.filter((r) => r.status === "PENDING").length;
     return {
       agency: a.name,
-      totalRiders: a._count.riders,
+      totalRiders: a.riders,
       totalRequests: total,
       approved,
       disapproved,

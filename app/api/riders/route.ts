@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 
 export async function GET() {
-  const riders = await prisma.rider.findMany({
-    include: { agency: true },
-    orderBy: { riderCode: "asc" },
-  });
+  const db = getDb();
+  const riders = await db.orm.public.Rider
+    .include("agency")
+    .orderBy((r) => r.riderCode.asc())
+    .all();
   return NextResponse.json(riders);
 }
 
@@ -18,13 +19,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 });
     }
 
-    const existing = await prisma.rider.findUnique({ where: { riderCode } });
+    const db = getDb();
+    const existing = await db.orm.public.Rider.where({ riderCode }).first();
     if (existing) {
       return NextResponse.json({ error: "Rider Code already exists" }, { status: 400 });
     }
 
-    const rider = await prisma.rider.create({
-      data: { riderCode, name, contact, type, agencyId },
+    const rider = await db.orm.public.Rider.create({
+      riderCode, name, contact, type, agencyId,
     });
 
     return NextResponse.json(rider, { status: 201 });

@@ -1,19 +1,17 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 
 export default async function AuditLogPage() {
-  const logs = await prisma.auditLog.findMany({
-    include: {
-      actor: true,
-      request: {
-        include: {
-          rider: true,
-          agency: true,
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-  });
+  await connection();
+  const db = getDb();
+  const logs = await db.orm.public.AuditLog
+    .include("actor")
+    .include("request", (request) =>
+      request.include("rider").include("agency"),
+    )
+    .orderBy((log) => log.createdAt.desc())
+    .limit(200)
+    .all();
 
   const actionColors: Record<string, string> = {
     SUBMITTED: "bg-blue-100 text-blue-800",

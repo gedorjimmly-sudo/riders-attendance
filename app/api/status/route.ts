@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -9,26 +9,27 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Driver ID is required" }, { status: 400 });
   }
 
-  const rider = await prisma.rider.findUnique({
-    where: { riderCode },
-    include: { agency: true },
-  });
+  const db = getDb();
+  const rider = await db.orm.public.Rider
+    .include("agency")
+    .where({ riderCode })
+    .first();
 
   if (!rider) {
     return NextResponse.json({ error: "Rider not found" }, { status: 404 });
   }
 
   const [requests, attendances] = await Promise.all([
-    prisma.request.findMany({
-      where: { riderId: rider.id },
-      orderBy: { absenceDate: "desc" },
-      take: 20,
-    }),
-    prisma.dailyAttendance.findMany({
-      where: { riderId: rider.id },
-      orderBy: { date: "desc" },
-      take: 10,
-    }),
+    db.orm.public.Request
+      .where({ riderId: rider.id })
+      .orderBy((r) => r.absenceDate.desc())
+      .limit(20)
+      .all(),
+    db.orm.public.DailyAttendance
+      .where({ riderId: rider.id })
+      .orderBy((a) => a.date.desc())
+      .limit(10)
+      .all(),
   ]);
 
   return NextResponse.json({

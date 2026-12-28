@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -18,76 +18,68 @@ export async function POST(
     const { id } = await params;
     const { remarks } = await req.json();
 
-    const existing = await prisma.request.findUnique({ where: { id } });
+    const db = getDb();
+    const existing = await db.orm.public.Request.first({ id });
     if (!existing || existing.status !== "PENDING") {
       return NextResponse.json({ error: "Request not pending" }, { status: 400 });
     }
 
-    const updated = await prisma.request.update({
-      where: { id },
-      data: {
+    const updated = await db.orm.public.Request
+      .where({ id })
+      .updateFirst({
         status: "APPROVED",
         reviewedById: user.id,
         reviewedAt: new Date(),
         remarks: remarks || null,
-      },
-    });
+      });
 
     if (existing.requestType === "PERMANENT_DEACTIVATION") {
-      await prisma.rider.update({
-        where: { id: existing.riderId },
-        data: {
+      await db.orm.public.Rider
+        .where({ id: existing.riderId })
+        .updateFirst({
           active: false,
           deactivatedAt: new Date(),
           deactivationType: "PERMANENT",
           deactivationEndDate: null,
-        },
-      });
+        });
     } else if (existing.requestType === "TEMPORARY_DEACTIVATION") {
-      await prisma.rider.update({
-        where: { id: existing.riderId },
-        data: {
+      await db.orm.public.Rider
+        .where({ id: existing.riderId })
+        .updateFirst({
           active: false,
           deactivatedAt: new Date(),
           deactivationType: "TEMPORARY",
           deactivationEndDate: existing.endDate,
-        },
-      });
+        });
     } else if (existing.requestType === "REACTIVATION") {
-      await prisma.rider.update({
-        where: { id: existing.riderId },
-        data: {
+      await db.orm.public.Rider
+        .where({ id: existing.riderId })
+        .updateFirst({
           active: true,
           deactivatedAt: null,
           deactivationType: null,
           deactivationEndDate: null,
-        },
-      });
+        });
     } else if (existing.requestType === "WHITELISTING") {
-      await prisma.rider.update({
-        where: { id: existing.riderId },
-        data: { whitelisted: true },
-      });
+      await db.orm.public.Rider
+        .where({ id: existing.riderId })
+        .updateFirst({ whitelisted: true });
     }
 
-    await prisma.auditLog.create({
-      data: {
-        requestId: id,
-        actorId: user.id,
-        action: "APPROVED",
-        prevStatus: "PENDING",
-        newStatus: "APPROVED",
-        remarks: remarks || null,
-      },
+    await db.orm.public.AuditLog.create({
+      requestId: id,
+      actorId: user.id,
+      action: "APPROVED",
+      prevStatus: "PENDING",
+      newStatus: "APPROVED",
+      remarks: remarks || null,
     });
 
-    await prisma.notification.create({
-      data: {
-        userId: existing.requestedById,
-        title: "REQUEST APPROVED",
-        message: "Your " + existing.requestType + " request has been APPROVED by Hub Management.",
-        requestId: id,
-      },
+    await db.orm.public.Notification.create({
+      userId: existing.requestedById,
+      title: "REQUEST APPROVED",
+      message: "Your " + existing.requestType + " request has been APPROVED by Hub Management.",
+      requestId: id,
     });
 
     return NextResponse.json(updated);

@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 
 export async function POST(req: Request) {
@@ -11,21 +11,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 });
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    const db = getDb();
+    const existing = await db.orm.public.User.where({ email }).first();
     if (existing) {
       return NextResponse.json({ error: "Email already exists" }, { status: 400 });
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        passwordHash,
-        role,
-        agencyId: role === "AC" ? agencyId : null,
-      },
+    const user = await db.orm.public.User.create({
+      name,
+      email,
+      passwordHash,
+      role,
+      agencyId: role === "AC" ? agencyId : null,
     });
 
     return NextResponse.json(user, { status: 201 });

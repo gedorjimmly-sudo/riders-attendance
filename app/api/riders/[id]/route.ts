@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { and } from "@prisma/orm-postgres/orm-client";
 
 export async function PATCH(
   req: Request,
@@ -14,18 +15,18 @@ export async function PATCH(
       return NextResponse.json({ error: "All fields are required" }, { status: 400 });
     }
 
+    const db = getDb();
     // Check if another rider has the same riderCode
-    const existing = await prisma.rider.findFirst({
-      where: { riderCode, NOT: { id } },
-    });
+    const existing = await db.orm.public.Rider
+      .where((rider) => and(rider.riderCode.eq(riderCode), rider.id.neq(id)))
+      .first();
     if (existing) {
       return NextResponse.json({ error: "Rider Code already exists" }, { status: 400 });
     }
 
-    const rider = await prisma.rider.update({
-      where: { id },
-      data: { riderCode, name, contact, type, agencyId, active },
-    });
+    const rider = await db.orm.public.Rider
+      .where({ id })
+      .updateFirst({ riderCode, name, contact, type, agencyId, active });
 
     return NextResponse.json(rider);
   } catch (error: any) {

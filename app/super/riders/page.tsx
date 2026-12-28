@@ -1,11 +1,14 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import Link from "next/link";
 
 export default async function RidersPage() {
-  const riders = await prisma.rider.findMany({
-    include: { agency: true },
-    orderBy: { riderCode: "asc" },
-  });
+  await connection();
+  const db = getDb();
+  const riders = await db.orm.public.Rider
+    .include("agency")
+    .orderBy((r) => r.riderCode.asc())
+    .all();
 
   return (
     <div className="p-8">

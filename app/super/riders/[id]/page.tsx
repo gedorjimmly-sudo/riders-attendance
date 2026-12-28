@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import EditRiderForm from "./EditRiderForm";
 
@@ -7,11 +8,13 @@ export default async function EditRiderPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   const { id } = await params;
 
+  const db = getDb();
   const [rider, agencies] = await Promise.all([
-    prisma.rider.findUnique({ where: { id } }),
-    prisma.agency.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    db.orm.public.Rider.first({ id }),
+    db.orm.public.Agency.where({ active: true }).orderBy((a) => a.name.asc()).all(),
   ]);
 
   if (!rider) return notFound();

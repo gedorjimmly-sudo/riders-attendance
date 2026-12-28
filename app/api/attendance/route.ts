@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -13,14 +13,20 @@ export async function GET(req: Request) {
   const nextDay = new Date(date);
   nextDay.setDate(nextDay.getDate() + 1);
 
-  const where: any = { date: { gte: date, lt: nextDay } };
-  if (agencyIdParam) where.agencyId = agencyIdParam;
-
-  const attendances = await prisma.dailyAttendance.findMany({
-    where,
-    include: { rider: true, agency: true },
-    orderBy: { rider: { riderCode: "asc" } },
-  });
+  const db = getDb();
+  const attendances = await (agencyIdParam
+    ? db.orm.public.DailyAttendance
+        .where((a) => a.date.gte(date))
+        .where((a) => a.date.lt(nextDay))
+        .where({ agencyId: agencyIdParam })
+    : db.orm.public.DailyAttendance
+        .where((a) => a.date.gte(date))
+        .where((a) => a.date.lt(nextDay))
+  )
+    .include("rider")
+    .include("agency")
+    .orderBy((a) => a.rider.riderCode.asc())
+    .all();
 
   return NextResponse.json(attendances);
 }
@@ -40,24 +46,31 @@ export async function POST(req: Request) {
     const dateObj = new Date(date);
     dateObj.setHours(0, 0, 0, 0);
 
+    const db = getDb();
+
     for (const rec of records) {
-      await prisma.dailyAttendance.upsert({
-        where: { date_riderId: { date: dateObj, riderId: rec.riderId } },
-        update: {
-          reportedStatus: rec.status,
-          reportedRemarks: rec.remarks || null,
-          reportedBy: user.id,
-          reportedAt: new Date(),
-        },
-        create: {
+      const existing = await db.orm.public.DailyAttendance
+        .where({ date: dateObj, riderId: rec.riderId })
+        .first();
+      if (existing) {
+        await db.orm.public.DailyAttendance
+          .where({ date: dateObj, riderId: rec.riderId })
+          .updateFirst({
+            reportedStatus: rec.status,
+            reportedRemarks: rec.remarks || null,
+            reportedBy: user.id,
+            reportedAt: new Date(),
+          });
+      } else {
+        await db.orm.public.DailyAttendance.create({
           date: dateObj,
           riderId: rec.riderId,
           agencyId: user.agencyId,
           reportedBy: user.id,
           reportedStatus: rec.status,
           reportedRemarks: rec.remarks || null,
-        },
-      });
+        });
+      }
     }
 
     return NextResponse.json({ success: true });

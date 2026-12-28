@@ -1,17 +1,20 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
 export default async function NotificationsPage() {
+  await connection();
   const session = await getServerSession(authOptions);
   const user = session?.user as any;
 
   if (!user) return <div className="p-8">Please login.</div>;
 
-  const notifications = await prisma.notification.findMany({
-    where: { userId: user.id },
-    orderBy: { createdAt: "desc" },
-  });
+  const db = getDb();
+  const notifications = await db.orm.public.Notification
+    .where({ userId: user.id })
+    .orderBy((n) => n.createdAt.desc())
+    .all();
 
   return (
     <div className="p-8">

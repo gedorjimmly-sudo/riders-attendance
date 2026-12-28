@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import EditUserForm from "./EditUserForm";
 
@@ -7,11 +8,13 @@ export default async function EditUserPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   const { id } = await params;
 
+  const db = getDb();
   const [user, agencies] = await Promise.all([
-    prisma.user.findUnique({ where: { id }, include: { agency: true } }),
-    prisma.agency.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    db.orm.public.User.include("agency").first({ id }),
+    db.orm.public.Agency.where({ active: true }).orderBy((a) => a.name.asc()).all(),
   ]);
 
   if (!user) return notFound();

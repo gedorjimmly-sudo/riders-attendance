@@ -1,22 +1,26 @@
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 import { connection } from "next/server";
 
 export default async function DiscrepancyReportPage() {
   await connection();
+  const db = getDb();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const nextDay = new Date(today);
   nextDay.setDate(nextDay.getDate() + 1);
 
   const [attendances, requests] = await Promise.all([
-    prisma.dailyAttendance.findMany({
-      where: { date: { gte: today, lt: nextDay } },
-      include: { rider: true, agency: true },
-    }),
-    prisma.request.findMany({
-      where: { absenceDate: { gte: today, lt: nextDay } },
-      include: { rider: true },
-    }),
+    db.orm.public.DailyAttendance
+      .where((a) => a.date.gte(today))
+      .where((a) => a.date.lt(nextDay))
+      .include("rider")
+      .include("agency")
+      .all(),
+    db.orm.public.Request
+      .where((r) => r.absenceDate.gte(today))
+      .where((r) => r.absenceDate.lt(nextDay))
+      .include("rider")
+      .all(),
   ]);
 
   const discrepancies: any[] = [];

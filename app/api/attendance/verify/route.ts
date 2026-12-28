@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -15,34 +15,31 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { attendanceId, status, remarks } = body;
 
-    const attendance = await prisma.dailyAttendance.findUnique({
-      where: { id: attendanceId },
-      include: { rider: true },
-    });
+    const db = getDb();
+    const attendance = await db.orm.public.DailyAttendance
+      .include("rider")
+      .first({ id: attendanceId });
 
     if (!attendance) {
       return NextResponse.json({ error: "Attendance not found" }, { status: 404 });
     }
 
-    const updated = await prisma.dailyAttendance.update({
-      where: { id: attendanceId },
-      data: {
+    const updated = await db.orm.public.DailyAttendance
+      .where({ id: attendanceId })
+      .updateFirst({
         verifiedBy: user.id,
         verifiedStatus: status,
         verifiedAt: new Date(),
         verificationRemarks: remarks || null,
-      },
-    });
+      });
 
-    await prisma.notification.create({
-      data: {
-        userId: attendance.reportedBy,
-        title: status === "VERIFIED" ? "ATTENDANCE VERIFIED" : "ATTENDANCE DISPUTED",
-        message:
-          status === "VERIFIED"
-            ? `Your attendance report for ${attendance.rider.riderCode} — ${attendance.rider.name} has been VERIFIED by Hub Management.`
-            : `Your attendance report for ${attendance.rider.riderCode} — ${attendance.rider.name} has been DISPUTED by Hub Management. Remarks: ${remarks || "—"}.`,
-      },
+    await db.orm.public.Notification.create({
+      userId: attendance.reportedBy,
+      title: status === "VERIFIED" ? "ATTENDANCE VERIFIED" : "ATTENDANCE DISPUTED",
+      message:
+        status === "VERIFIED"
+          ? `Your attendance report for ${attendance.rider.riderCode} — ${attendance.rider.name} has been VERIFIED by Hub Management.`
+          : `Your attendance report for ${attendance.rider.riderCode} — ${attendance.rider.name} has been DISPUTED by Hub Management. Remarks: ${remarks || "—"}.`,
     });
 
     return NextResponse.json(updated);

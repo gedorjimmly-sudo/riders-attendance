@@ -1,19 +1,23 @@
-﻿import { prisma } from "@/lib/prisma";
+﻿import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import Link from "next/link";
 
 export default async function ACRequestsPage() {
+  await connection();
   const session = await getServerSession(authOptions);
   const agencyId = (session?.user as any)?.agencyId;
 
   if (!agencyId) return <div className="p-8">No agency assigned.</div>;
 
-  const requests = await prisma.request.findMany({
-    where: { agencyId },
-    include: { rider: true, reviewedBy: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const db = getDb();
+  const requests = await db.orm.public.Request
+    .where({ agencyId })
+    .include("rider")
+    .include("reviewedBy")
+    .orderBy((r) => r.createdAt.desc())
+    .all();
 
   const statusColors: Record<string, string> = {
     PENDING: "bg-orange-100 text-orange-800",

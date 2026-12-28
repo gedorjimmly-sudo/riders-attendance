@@ -4,33 +4,47 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build --webpack",
+    "build": "next build --webpack",
     "start": "next start",
-    "lint": "next lint",
-    "postinstall": "prisma skills sync || exit 0"
+    "lint": "next lint"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/composer": "0.47.0",
+    "@prisma/composer-prisma-cloud": "0.47.0",
+    "@prisma/orm-family-sql": "8.0.1",
+    "@prisma/orm-framework": "8.0.1",
+    "@prisma/orm-postgres": "8.0.1",
+    "@prisma/orm-target-postgres": "8.0.1",
+    "@prisma/orm-toolchain": "8.0.1",
+    "arktype": "^2.2.3",
     "bcryptjs": "^3.0.3",
+    "effect": "4.2.0",
     "next": "16.5.3",
     "next-auth": "^4.24.15",
     "pg": "^8.23.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "temporal-polyfill": "^1.0.8"
   },
   "devDependencies": {
-    "@prisma/client": "^6.19.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
+    "@types/pg": "^8.20.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
-    "prisma": "^6.19.3",
+    "prisma": "8.0.1",
     "tailwindcss": "4.3.3",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.16",
     "typescript": "^5"
+  },
+  "overrides": {
+    "effect": "4.2.0",
+    "@effect/platform-bun": "4.2.0",
+    "@effect/platform-node": "4.2.0",
+    "@effect/platform-node-shared": "4.2.0"
   }
 }

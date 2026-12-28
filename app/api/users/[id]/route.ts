@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 
 export async function PATCH(
@@ -26,10 +26,14 @@ export async function PATCH(
       updateData.passwordHash = await bcrypt.hash(newPassword, 10);
     }
 
-    const user = await prisma.user.update({
-      where: { id },
-      data: updateData,
-    });
+    const db = getDb();
+    const user = await db.orm.public.User
+      .where({ id })
+      .updateFirst(updateData);
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 500 });
+    }
 
     return NextResponse.json({ id: user.id, email: user.email, name: user.name });
   } catch (error: any) {

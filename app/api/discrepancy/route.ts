@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getDb } from "@/lib/prisma";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -10,19 +10,21 @@ export async function GET(req: Request) {
   const nextDay = new Date(date);
   nextDay.setDate(nextDay.getDate() + 1);
 
+  const db = getDb();
   // Get all attendance reports for the date
-  const attendances = await prisma.dailyAttendance.findMany({
-    where: { date: { gte: date, lt: nextDay } },
-    include: { rider: true, agency: true },
-  });
+  const attendances = await db.orm.public.DailyAttendance
+    .where((a) => a.date.gte(date))
+    .where((a) => a.date.lt(nextDay))
+    .include("rider")
+    .include("agency")
+    .all();
 
   // Get all approved or pending requests for the date
-  const requests = await prisma.request.findMany({
-    where: {
-      absenceDate: { gte: date, lt: nextDay },
-    },
-    include: { rider: true },
-  });
+  const requests = await db.orm.public.Request
+    .where((r) => r.absenceDate.gte(date))
+    .where((r) => r.absenceDate.lt(nextDay))
+    .include("rider")
+    .all();
 
   const discrepancies: any[] = [];
 

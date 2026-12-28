@@ -1,10 +1,15 @@
-﻿import { prisma } from "@/lib/prisma";
+﻿import { getDb } from "@/lib/prisma";
+import { connection } from "next/server";
 
 export default async function HubRequestsPage() {
-  const requests = await prisma.request.findMany({
-    include: { rider: true, agency: true, reviewedBy: true },
-    orderBy: { createdAt: "desc" },
-  });
+  await connection();
+  const db = getDb();
+  const requests = await db.orm.public.Request
+    .include("rider")
+    .include("agency")
+    .include("reviewedBy")
+    .orderBy((r) => r.createdAt.desc())
+    .all();
 
   const statusColors: Record<string, string> = {
     PENDING: "bg-orange-100 text-orange-800",

@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  AC
+  HUB_ADMIN
+  SUPER_ADMIN
+}
+
+enum RiderType {
+  TWO_WHEEL
+  THREE_WHEEL
+}
+
+enum AbsenceType {
+  WHOLE_DAY
+  HALF_DAY
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  DISAPPROVED
+  CANCELLED
+  FOR_REVISION
+}
+
+enum Priority {
+  NORMAL
+  EMERGENCY
+  HIGH_VOLUME
+  SUNDAY
+}
+
+enum RequestType {
+  ABSENCE
+  PERMANENT_DEACTIVATION
+  TEMPORARY_DEACTIVATION
+  REACTIVATION
+  WHITELISTING
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  agencyId     String?
+  agency       Agency?  @relation(fields: [agencyId], references: [id])
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  submittedRequests Request[]      @relation("Requester")
+  reviewedRequests  Request[]      @relation("Reviewer")
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+}
+
+model Agency {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  active   Boolean   @default(true)
+  users    User[]
+  riders   Rider[]
+  requests Request[]
+  dailyAttendances DailyAttendance[]
+}
+
+model Rider {
+  id        String    @id @default(cuid())
+  riderCode String    @unique
+  name      String
+  contact   String?
+  type      RiderType
+  agencyId  String
+  agency    Agency    @relation(fields: [agencyId], references: [id])
+  active    Boolean   @default(true)
+
+  whitelisted         Boolean   @default(false)
+  deactivatedAt       DateTime?
+  deactivationType    String?
+  deactivationEndDate DateTime?
+
+  requests  Request[]
+  dailyAttendances DailyAttendance[]
+}
+
+model Request {
+  id            String        @id @default(cuid())
+  agencyId      String
+  agency        Agency        @relation(fields: [agencyId], references: [id])
+  riderId       String
+  rider         Rider         @relation(fields: [riderId], references: [id])
+  requestedById String
+  requestedBy   User          @relation("Requester", fields: [requestedById], references: [id])
+
+  absenceDate   DateTime
+  absenceType   AbsenceType
+  reason        String
+  documentUrl   String?
+  priority      Priority      @default(NORMAL)
+
+  requestType   RequestType   @default(ABSENCE)
+  effectiveDate DateTime?
+  endDate       DateTime?
+  durationDays  Int?
+  whitelistData String?
+
+  status        RequestStatus @default(PENDING)
+
+  reviewedById  String?
+  reviewedBy    User?         @relation("Reviewer", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  remarks       String?
+
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  auditLogs     AuditLog[]
+
+  @@unique([riderId, absenceDate])
+  @@index([status, absenceDate])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  requestId String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  requestId  String?
+  request    Request? @relation(fields: [requestId], references: [id])
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id])
+  action     String
+  prevStatus String?
+  newStatus  String?
+  remarks    String?
+  createdAt  DateTime @default(now())
+}
+
+model DailyAttendance {
+  id                  String    @id @default(cuid())
+  date                DateTime
+  riderId             String
+  rider               Rider     @relation(fields: [riderId], references: [id])
+  agencyId            String
+  agency              Agency    @relation(fields: [agencyId], references: [id])
+
+  reportedBy          String
+  reportedStatus      String
+  reportedAt          DateTime  @default(now())
+  reportedRemarks     String?
+
+  verifiedBy          String?
+  verifiedStatus      String?
+  verifiedAt          DateTime?
+  verificationRemarks String?
+
+  @@unique([date, riderId])
+}

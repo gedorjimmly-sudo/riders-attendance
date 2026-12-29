@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  /* config options here */
+  allowedDevOrigins: ["campsite-pester-isotope.ngrok-free.dev"],
   experimental: {
     agentFeedback: true,
   },
@@ -12,7 +12,6 @@ const nextConfig: NextConfig = {
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
       },
     },
   },
